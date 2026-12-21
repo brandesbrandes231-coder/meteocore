@@ -80,13 +80,15 @@ def categories(row):
 
 def theme(label, night=False):
     s = label.lower()
-    if 'hujan lebat' in s: return '#083f7e','#527fae','#f5f8ff','rain-heavy'
-    if 'hujan sedang' in s: return '#07519d','#7199c5','#ffffff','rain-medium'
-    if 'hujan' in s: return '#0562c9','#59b4df','#ffffff','rain-light'
-    if 'cerah' in s: return '#ffca3d','#fff09a',NAVY,'sun'
-    if night: return '#9160f5','#c7bddf','#ffffff','night-cloud'
-    if 'berawan' in s: return '#59c2e8','#9bd8ee',NAVY,'cloud-sun'
-    return '#aeb0b2','#d2d2d2','#ffffff','cloud'
+    if 'petir' in s: return '#033e84','#41638a','#ffffff','storm'
+    if 'hujan lebat' in s: return '#033e84','#41638a','#ffffff','rain-heavy'
+    if 'hujan sedang' in s: return '#04499c','#6892c4','#ffffff','rain-medium'
+    if 'hujan' in s: return '#0562d0','#76c1ec',NAVY,'rain-light'
+    if 'cerah' in s and night: return '#8e7cc3','#b4a7d6','#ffffff','clear-night'
+    if 'cerah' in s: return '#fdca40','#fff297',NAVY,'sun'
+    if 'berawan' in s and night: return '#b4a7d6','#c7bddf',NAVY,'cloud-night'
+    if 'berawan' in s: return '#64caf2','#a2dff7',NAVY,'cloud-sun'
+    return '#b2b2b2','#d1d1d1',NAVY,'cloud'
 
 def stock_tile_index(label, hour):
     s=label.lower()
@@ -97,8 +99,8 @@ def stock_tile_index(label, hour):
     if 'cerah' in s and hour >= 19: return 8
     if 'cerah' in s: return 1
     if 'berawan' in s and hour >= 19: return 7
-    if 'berawan' in s: return 2
-    return 0
+    if 'berawan' in s: return 0
+    return 2
 
 def load_guide_assets():
     # Atlas assembled from the original 300-DPI Anemos visual-stock PNG.
@@ -153,65 +155,85 @@ def fit_text(d, text, role, max_width, start_size, weight, min_size=16):
 def render(rows, loc, date_s, target):
     rows=sorted(rows,key=lambda r:TIMES.index(r['jam'][:5]))
     city={'dago':'Kota Bandung','jatinangor':'Jatinangor'}.get(loc, rows[0].get('location_name') or loc.title())
-    # Canvas and header
-    im=Image.new('RGB',(W,H),'#f5f3f5'); d=ImageDraw.Draw(im)
-    tiles,hmme,metric_icons=load_guide_assets()
-    # Clean header with the official HD HMME mark and Anemos wordmark typography.
-    d.rounded_rectangle((28,28,1052,530),radius=28,fill='#ffffff',outline='#e1e6ee',width=2)
-    d.text((72,58),'anemos',font=get_font('nunito',58,800),fill=NAVY)
-    d.text((305,92),'OUTLOOK',font=get_font('poppins',19,700),fill=CORAL)
-    d.text((72,142),'METEOROLOGICAL DAILY BRIEF',font=get_font('poppins',18,700),fill=DEEP)
-    hmme.thumbnail((145,145),Image.Resampling.LANCZOS)
-    im.paste(hmme,(865,48),hmme)
+    im=Image.new('RGB',(W,H),'#f5f3f5')
     d=ImageDraw.Draw(im)
-    d.line((72,225,1008,225),fill='#d8e0ea',width=2)
-    city_font=fit_text(d,city,'nunito',880,78,800,38)
-    d.text((72,265),city,font=city_font,fill=NAVY)
-    d.text((74,390),date_label(date_s),font=get_font('nunito',42,700),fill=CORAL)
-    d.text((74,463),'Prakiraan probabilistik · 5 waktu pengamatan',font=get_font('poppins',18,400),fill='#667085')
-    # Table shell
-    d.rounded_rectangle((28,568,1052,1682),radius=26,fill='#f5f3f5',outline='#d9dfe8',width=2)
-    d.text((42,579),'WIB',font=get_font('poppins',27,700),fill=DEEP)
-    d.text((350,579),'Kemungkinan Cuaca',font=get_font('nunito',35,800),fill=DEEP)
-    d.text((830,584),'PARAMETER',font=get_font('poppins',15,700),fill='#667085')
+    tiles,hmme,metric_icons=load_guide_assets()
+
+    # Header: compact brand area, matching the supplied Anemos poster proportions.
+    d.text((76,205),'anemos',font=get_font('nunito',61,800),fill=NAVY)
+    d.text((287,240),'OUTLOOK',font=get_font('arimo',25,700),fill=DEEP)
+    d.text((76,292),'METEOROLOGICAL DAILY BRIEF',font=get_font('poppins',17,700),fill=DEEP)
+    d.rounded_rectangle((850,72,1032,190),radius=30,fill='#ffffff')
+    hmme.thumbnail((105,105),Image.Resampling.LANCZOS)
+    im.paste(hmme,(900,80),hmme)
+    d=ImageDraw.Draw(im)
+
+    city_font=fit_text(d,city,'nunito',850,76,800,40)
+    d.text((78,350),city,font=city_font,fill=NAVY)
+    d.text((82,450),date_label(date_s),font=get_font('nunito',39,700),fill=CORAL)
+
+    # Five forecast rows: time | original weather tile | probability | parameters.
+    d.text((37,572),'WIB',font=get_font('poppins',25,700),fill=DEEP)
+    d.text((320,572),'Kemungkinan Cuaca',font=get_font('nunito',32,800),fill=DEEP)
+    d.text((755,578),'PARAMETER',font=get_font('poppins',14,700),fill='#667085')
+
+    row_top=620
+    row_h=204
     for i,row in enumerate(rows):
-        y=630+i*204
+        y=row_top+i*row_h
         cats=categories(row)
         primary=cats[0][0] if cats else row.get('dominant_category','Berawan')
-        tile=tiles[stock_tile_index(primary, int(row['jam'][:2]))]
-        right_color=tile.getpixel((175,90))
-        d.rectangle((339,y,800,y+184),fill=right_color)
-        im.paste(tile,(339,y))
+        hour=int(row['jam'][:2])
+        icon_color,prob_color,text_color,_=theme(primary,hour>=19)
+        tile=tiles[stock_tile_index(primary,hour)].convert('RGB')
+        tile=tile.resize((180,180),Image.Resampling.LANCZOS)
+
+        # Row backgrounds and separators.
+        d.rectangle((24,y,112,y+184),fill='#f0f0f0')
+        d.rectangle((305,y,700,y+184),fill=prob_color)
+        d.rectangle((700,y,1040,y+184),fill='#f0f0f0')
+        im.paste(tile,(120,y+2))
         d=ImageDraw.Draw(im)
-        d.rectangle((523,y,800,y+184),fill=right_color)
-        d.rectangle((800,y,1038,y+184),fill='#f5f3f5')
-        d.line((800,y,800,y+184),fill='#d6dce6',width=2)
-        # Vertical hour labels
-        ftime=get_font('poppins',30,700)
-        layer=Image.new('RGBA',(115,185),(0,0,0,0)); ld=ImageDraw.Draw(layer)
-        ld.text((20,40),row['jam'][:5].replace(':','.'),font=ftime,fill=DEEP)
+
+        # Vertical observation time.
+        layer=Image.new('RGBA',(90,184),(0,0,0,0))
+        ld=ImageDraw.Draw(layer)
+        ld.text((8,65),row['jam'][:5].replace(':','.'),font=get_font('poppins',28,700),fill=DEEP)
         layer=layer.rotate(90,expand=True)
-        im.paste(layer,(37,y+39),layer); d=ImageDraw.Draw(im)
-        # Probability labels, dominant category bold
+        im.paste(layer,(25,y+45),layer)
+        d=ImageDraw.Draw(im)
+
+        # Dominant probability and the next two categories.
         for j,(label,val) in enumerate(cats[:3]):
-            s=f'{round(val):d}% {label}'
-            f=fit_text(d,s,'poppins',245,25 if j==0 else 21,700 if j==0 else 400,15)
-            d.text((540,y+20+j*49),s,font=f,fill=BLACK)
-        # Right-side metrics
+            line=f'{round(val):d}% {label}'
+            font=fit_text(d,line,'poppins',365,27 if j==0 else 22,700 if j==0 else 400,15)
+            d.text((325,y+24+j*48),line,font=font,fill=text_color)
+
+        # Meteorological parameters.
         t=num(row,'temp_mean'); rh=num(row,'rh_mean'); hi=num(row,'heat_index_mean')
-        vals=[('temp',f'{fmt(t)}°C (± {fmt(num(row,"temp_error"))})'),('rh',f'{fmt_int(rh)}% (± {fmt_int(num(row,"rh_error"))})'),('heat',f'{fmt(hi)}°C (± {fmt(num(row,"heat_index_error"))})')]
+        vals=[
+            ('temp',f'{fmt(t)}°C (± {fmt(num(row,"temp_error"))})'),
+            ('rh',f'{fmt_int(rh)}% (± {fmt_int(num(row,"rh_error"))})'),
+            ('heat',f'{fmt(hi)}°C (± {fmt(num(row,"heat_index_error"))})')
+        ]
         for j,(kindm,value) in enumerate(vals):
-            yy=y+7+j*56
-            metric_icon(d,814,yy,kindm,metric_icons)
-            d.text((858,yy+8),value,font=fit_text(d,value,'poppins',174,18,700,13),fill=NAVY)
-            if kindm=='heat': d.text((858,yy+32),heat_label(hi),font=get_font('poppins',15,400),fill='#526078')
-        d.line((42,y+192,1038,y+192),fill='white',width=4)
-    # Footer legend and experimental note
-    d.rounded_rectangle((28,1695,1052,1888),radius=24,fill='#f5f3f5',outline='#dce3ed',width=2)
-    d.text((58,1720),'KETERANGAN',font=get_font('poppins',18,700),fill=DEEP)
-    d.text((58,1755),'Persentase menunjukkan peluang kategori cuaca pada waktu tersebut.',font=get_font('poppins',18,400),fill='#344054')
-    d.text((58,1805),'Prediksi ini bersifat eksperimental.',font=get_font('poppins',22,700),fill=CORAL)
-    d.text((58,1848),'Gunakan informasi resmi BMKG untuk keputusan keselamatan.',font=get_font('poppins',15,400),fill='#667085')
+            yy=y+10+j*57
+            metric_icon(d,718,yy,kindm,metric_icons)
+            d.text((762,yy+10),value,font=fit_text(d,value,'poppins',255,18,700,13),fill=NAVY)
+            if kindm=='heat':
+                d.text((762,yy+33),heat_label(hi),font=get_font('poppins',14,400),fill='#526078')
+        d.line((24,y+190,1040,y+190),fill='#ffffff',width=4)
+
+    # Compact legend and experimental disclaimer.
+    legend_y=1660
+    d.rounded_rectangle((30,legend_y,1050,1745),radius=28,fill='#ececf1')
+    legend_items=[('temp','Suhu Udara'),('rh','Kelembapan'),('heat','Indeks Panas')]
+    positions=[190,475,760]
+    for (kind,label),x in zip(legend_items,positions):
+        metric_icon(d,x,legend_y+20,kind,metric_icons)
+        d.text((x+48,legend_y+30),label,font=get_font('poppins',18,700),fill=DEEP)
+    d.text((42,1790),'Prediksi ini bersifat eksperimental.',font=get_font('poppins',22,700),fill=CORAL)
+    d.text((42,1834),'Gunakan informasi resmi BMKG untuk keputusan keselamatan.',font=get_font('poppins',16,400),fill='#667085')
     im.save(target,optimize=True)
 
 def main():
