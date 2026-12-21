@@ -13,6 +13,7 @@ OUT = ROOT / 'docs' / 'output'
 FONT_DIR = ROOT / 'assets' / 'fonts'
 ASSET_DIR = ROOT / 'assets' / 'guide'
 W, H = 1080, 1920
+OUTPUT_SIZE = (2160, 3840)  # 4K vertical export; preserve the 9:16 layout
 TIMES = ('10:00', '13:00', '16:00', '19:00', '22:00')
 NAVY = '#2d266c'; DEEP = '#022f63'; CORAL = '#ff5a3c'; BLACK = '#101828'
 
@@ -267,7 +268,10 @@ def render(rows, loc, date_s, target):
         d.text((x+48,legend_y+30),label,font=get_font('poppins',16,400),fill=DEEP)
     d.text((42,1790),'Prediksi ini bersifat eksperimental.',font=get_font('poppins',22,700),fill=CORAL)
     d.text((42,1834),'Gunakan informasi resmi BMKG untuk keputusan keselamatan.',font=get_font('poppins',16,400),fill='#667085')
-    im.save(target,optimize=True)
+    # Export at 4K vertical resolution. Keep the established 9:16 composition and
+    # use high-quality Lanczos resampling for every raster and vector-rendered layer.
+    export = im.resize(OUTPUT_SIZE, Image.Resampling.LANCZOS)
+    export.save(target, format='PNG', optimize=True, dpi=(300, 300))
 
 def main():
     ap=argparse.ArgumentParser()
