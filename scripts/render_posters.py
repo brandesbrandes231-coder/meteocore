@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'output'
+OUT = ROOT / 'docs' / 'output'
 FONT_DIR = ROOT / 'assets' / 'fonts'
 W, H = 1080, 1920
 TIMES = ('10:00', '13:00', '16:00', '19:00', '22:00')
