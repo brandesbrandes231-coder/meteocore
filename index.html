@@ -1,95 +1,10 @@
 <!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#172e59"><title>Anemos Outlook — Meteorological Daily Brief</title>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anemos Outlook — Meteorological Daily Brief</title>
 <style>
-:root{--navy:#172e59;--coral:#f15c49;--sky:#a9dfed;--lav:#c6b5df;--paper:#f4f4f2;--ink:#111827;--muted:#607086}
-*{box-sizing:border-box}body{margin:0;background:#e9edf0;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
-.app{max-width:1240px;margin:0 auto;padding:24px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
-.controls{background:#fff;border:1px solid #dbe2e8;border-radius:18px;padding:20px;position:sticky;top:20px;box-shadow:0 8px 28px #13294b12}
-.brand-small{font-weight:900;color:var(--navy);letter-spacing:.12em;font-size:18px;margin-bottom:5px}.sub{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:20px}
-label{display:block;font-size:12px;font-weight:700;color:var(--navy);margin:14px 0 6px}
-select,button{width:100%;font:inherit;border-radius:10px;padding:12px;border:1px solid #cbd5df;background:#fff;color:#172e59}
-button{border:0;background:var(--navy);color:#fff;font-weight:700;cursor:pointer;margin-top:14px}button.secondary{background:#e8eef4;color:var(--navy);border:1px solid #d5e0e8}
-.note{font-size:11px;color:#65748a;line-height:1.55;margin-top:14px}.status{font-size:12px;min-height:18px;color:#40536b;margin-top:10px}
-.preview{min-width:0;display:flex;justify-content:center}#loading{padding:36px;background:#fff;border-radius:16px;color:var(--navy)}
-#posterSvg{display:block;width:min(100%,540px);height:auto;background:var(--paper);box-shadow:0 12px 36px #10233d25}
-@media(max-width:800px){.app{grid-template-columns:1fr;padding:12px}.controls{position:static}.preview{overflow:auto;justify-content:flex-start}#posterSvg{width:100%;max-width:540px;margin:auto}}
-@media print{body{background:#fff}.app{display:block;padding:0}.controls{display:none!important}.preview{display:block}#posterSvg{width:1080px;height:1920px;box-shadow:none}}
-body.render-mode{background:#fff}.render-mode .app{display:block;padding:0;margin:0}.render-mode .controls{display:none}.render-mode .preview{display:block}.render-mode #posterSvg{width:1080px;height:1920px;max-width:none;box-shadow:none}
-</style></head>
-<body><div class="app">
-<aside class="controls">
-<div class="brand-small">ANEMOS OUTLOOK</div><div class="sub">METEOROLOGICAL DAILY BRIEF<br>Generator poster prakiraan ensemble</div>
-<label for="location">Lokasi</label><select id="location"><option value="dago">Dago, Bandung</option><option value="jatinangor">Jatinangor</option></select>
-<label for="date">Tanggal prakiraan</label><select id="date"><option value="">Memuat tanggal...</option></select>
-<button id="refresh">Tampilkan prakiraan</button><button class="secondary" id="download">Unduh poster PNG</button>
-<div class="status" id="status">Mengambil data CSV...</div>
-<div class="note">Sumber data: ensemble_all_locations.csv. Prakiraan bersifat eksperimental dan mengikuti pembaruan dataset sumber. Nilai ± adalah ketidakpastian ensemble dari CSV.</div>
-</aside>
-<main class="preview"><div id="loading">Memuat data prakiraan...</div><svg id="posterSvg" xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" aria-label="Anemos Outlook daily forecast poster" style="display:none"></svg></main>
-</div>
-<script>
-(function(){
-'use strict';
-var CSV_URL='./data/forecast.csv',TIMES=['10:00','13:00','16:00','19:00','22:00'];
-var CATEGORY_FIELDS=[['%cerah','Cerah'],['%cerah_berawan','Cerah Berawan'],['%berawan','Berawan'],['%hujan_ringan','Hujan Ringan'],['%hujan_sedang','Hujan Sedang'],['%hujan_lebat','Hujan Lebat']];
-var rows=[],current=null,params=new URLSearchParams(location.search);
-if(params.get('render')==='1')document.body.classList.add('render-mode');
-function csvParse(text){var out=[],row=[],field='',quoted=false;for(var i=0;i<text.length;i++){var c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===','){row.push(field);field='';}else if(c==='\n'){row.push(field);out.push(row);row=[];field='';}else if(c!=='\r')field+=c;}if(field.length||row.length){row.push(field);out.push(row);}var headers=out.shift()||[];return out.filter(function(r){return r.length>1;}).map(function(r){var o={};headers.forEach(function(h,i){o[h]=r[i]||'';});return o;});}
-function num(v){var n=parseFloat(String(v||'').replace(',','.').replace(/[^\d.+-]/g,''));return Number.isFinite(n)?n:null;}
-function err(v){var n=num(v);return n===null?'—':Math.abs(n).toFixed(1).replace('.',',');}
-function fmt(v,d){var n=num(v);return n===null?'—':n.toFixed(d===undefined?1:d).replace('.',',');}
-function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function dateLabel(iso){var p=iso.split('-'),d=new Date(Number(p[0]),Number(p[1])-1,Number(p[2]),12);return new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d);}
-function category(row){var list=CATEGORY_FIELDS.map(function(x){return {label:x[1],value:num(row[x[0]])||0};}).filter(function(x){return x.value>0.05;});list.sort(function(a,b){return b.value-a.value;});return list.slice(0,3);}
-function dominant(row){var c=String(row.dominant_category||'').toLowerCase();if(c.indexOf('hujan')>=0)return 'rain';if(c.indexOf('cerah')>=0)return 'sun';return 'cloud';}
-function weatherIcon(row,night){var d=dominant(row),sun=d==='sun',rain=d==='rain',cloud='#66758a',accent='#f4bd39',rainColor='#547eb8';var s='<g>';
-if(sun||(!rain&&num(row['%cerah_berawan'])>25)){s+='<circle cx="94" cy="63" r="25" fill="'+accent+'"/>';for(var i=0;i<8;i++){var a=i*Math.PI/4,x1=94+34*Math.cos(a),y1=63+34*Math.sin(a),x2=94+45*Math.cos(a),y2=63+45*Math.sin(a);s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+accent+'" stroke-width="7" stroke-linecap="round"/>';}}
-if(night)s+='<path d="M105 25 A34 34 0 1 0 135 79 A27 27 0 0 1 105 25" fill="#e8e7f4"/><circle cx="157" cy="36" r="4" fill="#e8e7f4"/><circle cx="174" cy="63" r="3" fill="#e8e7f4"/>';
-s+='<path d="M48 112 C26 112 20 96 27 82 C33 68 48 65 61 70 C67 48 89 39 108 49 C122 55 127 67 128 78 C148 72 166 85 164 101 C163 110 154 116 143 116 Z" fill="'+cloud+'" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>';
-if(rain)s+='<path d="M64 130 l-10 18 M100 130 l-10 18 M136 130 l-10 18" stroke="'+rainColor+'" stroke-width="8" stroke-linecap="round"/>';
-if(String(row.dominant_category||'').toLowerCase().indexOf('petir')>=0)s+='<path d="M112 122 L94 151 L111 151 L100 177 L132 139 L114 139 Z" fill="#f6c94a"/>';
-return s+'</g>';}
-function heatStatus(c){if(c===null)return 'Tidak tersedia';var f=c*9/5+32;if(f<80)return 'Aman';if(f<90)return 'Waspada';if(f<103)return 'Sangat Waspada';if(f<125)return 'Bahaya';return 'Bahaya Ekstrem';}
-function tx(x,y,text,size,weight,fill,extra){return '<text x="'+x+'" y="'+y+'" font-family="Arial,Helvetica,sans-serif" font-size="'+size+'" font-weight="'+(weight||400)+'" fill="'+(fill||'#172e59')+'" '+(extra||'')+'>'+esc(text)+'</text>';}
-function logo(){return '<g transform="translate(78 62)"><circle cx="39" cy="39" r="35" fill="none" stroke="#172e59" stroke-width="5"/><path d="M20 43 C22 22 52 17 59 36 C66 55 38 66 27 50 C18 38 32 26 43 32 C52 37 49 48 41 50" fill="none" stroke="#172e59" stroke-width="6" stroke-linecap="round"/><path d="M39 7 L39 18 M71 39 L60 39 M39 71 L39 60 M7 39 L18 39" stroke="#f15c49" stroke-width="4" stroke-linecap="round"/></g>'+tx(166,113,'ANEMOS',58,800,'#172e59','letter-spacing="5"')+tx(169,145,'OUTLOOK',22,700,'#f15c49','letter-spacing="8"');}
-function makePoster(location,date,items){
-var title=items[0].location_name||(location==='dago'?'Dago, Bandung':'Jatinangor'),allCats={};
-items.forEach(function(r){var c=dominant(r);allCats[c]=(allCats[c]||0)+1;});
-var weather=Object.keys(allCats).sort(function(a,b){return allCats[b]-allCats[a];})[0]||'cloud';
-var ornament=weather==='sun'?'<circle cx="935" cy="105" r="82" fill="#f6d76a" opacity=".42"/><circle cx="935" cy="105" r="56" fill="#f6d76a" opacity=".42"/>':weather==='rain'?'<path d="M790 80 C820 28 884 34 909 70 C952 30 1015 62 1018 112 C1064 124 1062 178 1018 184 L815 184 C760 184 752 122 790 80Z" fill="#dce1e6"/>':'<path d="M780 122 C810 62 879 58 914 100 C950 55 1026 83 1030 137 C1070 148 1065 202 1020 207 L803 207 C750 207 744 150 780 122Z" fill="#e0e4e8"/>';
-var s='<rect width="1080" height="1920" fill="#f4f4f2"/><rect x="0" y="0" width="1080" height="475" fill="#fff"/>'+ornament+logo();
-s+=tx(80,270,'METEOROLOGICAL DAILY BRIEF',24,700,'#172e59','letter-spacing="3"')+tx(80,365,title,76,800,'#292e68')+tx(82,430,dateLabel(date),39,800,'#f15c49');
-s+='<line x1="30" y1="515" x2="1050" y2="515" stroke="#fff" stroke-width="3"/>'+tx(46,570,'WIB',28,800,'#17395d')+tx(340,570,'Kemungkinan Cuaca',28,800,'#17395d')+tx(780,570,'Parameter Meteorologi',26,800,'#17395d');
-var y0=600,h=211;
-items.forEach(function(r,i){var y=y0+i*h,fill=dominant(r)==='rain'?'#c7b7df':dominant(r)==='sun'?'#f7e8b2':'#a9dfed',probs=category(r),night=i>=3;
-s+='<rect x="25" y="'+y+'" width="1030" height="'+(h-5)+'" fill="#fff"/><rect x="29" y="'+(y+4)+'" width="84" height="'+(h-13)+'" fill="#eef0f1"/><rect x="118" y="'+(y+4)+'" width="196" height="'+(h-13)+'" fill="#d9dfe3"/><rect x="318" y="'+(y+4)+'" width="438" height="'+(h-13)+'" fill="'+fill+'"/><rect x="760" y="'+(y+4)+'" width="291" height="'+(h-13)+'" fill="#f7f7f5"/>';
-s+='<text x="73" y="'+(y+125)+'" transform="rotate(-90 73 '+(y+125)+')" text-anchor="middle" font-family="Arial" font-size="31" font-weight="700" fill="#17395d">'+esc(String(r.jam).slice(0,5))+'</text><g transform="translate(126 '+(y+26)+') scale(1.02)">'+weatherIcon(r,night)+'</g>';
-if(!probs.length)s+=tx(345,y+108,'Probabilitas tidak tersedia',26,600,'#172e59');else probs.forEach(function(p,j){s+=tx(345,y+70+j*47,Math.round(p.value)+'% '+p.label,j===0?30:26,j===0?800:500,'#111827');});
-var t=num(r.temp_mean),rh=num(r.rh_mean),hi=num(r.heat_index_mean),conf=(r.confidence_label||'—')+' · '+(num(r.confidence_score)===null?'—':Math.round(num(r.confidence_score))+'%');
-s+=tx(782,y+57,'☀',27,700,'#e8b62f')+tx(822,y+57,fmt(t,1)+'°C  (± '+err(r.temp_error)+')',27,700,'#292e68');
-s+=tx(782,y+105,'◒',27,700,'#55408d')+tx(822,y+105,fmt(rh,1)+'%  (± '+err(r.rh_error)+')',27,700,'#292e68');
-s+=tx(782,y+153,'▰',27,700,'#8e63d6')+tx(822,y+153,fmt(hi,1)+'°C  (± '+err(r.heat_index_error)+')',27,700,'#292e68');
-s+=tx(822,y+181,'Indeks panas: '+heatStatus(hi),18,700,'#293b66')+tx(822,y+204,'Keyakinan '+conf,17,600,'#52627b');
-});
-s+='<rect x="28" y="1695" width="1024" height="92" rx="22" fill="#e4edf4"/><circle cx="96" cy="1741" r="17" fill="#e8b62f"/>'+tx(128,1751,'Suhu Udara',27,700,'#17395d','font-style="italic"')+'<rect x="425" y="1725" width="27" height="34" fill="#55408d"/>'+tx(470,1751,'Kelembapan',27,700,'#17395d','font-style="italic"')+'<rect x="750" y="1725" width="32" height="32" rx="8" fill="#8e63d6"/>'+tx(798,1751,'Indeks Panas',27,700,'#17395d','font-style="italic"');
-s+=tx(80,1855,'Prediksi ini bersifat eksperimental',26,700,'#17395d')+tx(80,1895,'Sumber: ensemble forecast · Ketidakpastian mengikuti data CSV',17,400,'#6c7888');
-return s;}
-function render(){var loc=document.getElementById('location').value,date=document.getElementById('date').value;if(!date){document.getElementById('status').textContent='Pilih tanggal prakiraan.';return;}
-var subset=rows.filter(function(r){return r.location_slug===loc&&r.target_date===date&&TIMES.indexOf(String(r.jam).slice(0,5))>=0;});
-subset.sort(function(a,b){return TIMES.indexOf(String(a.jam).slice(0,5))-TIMES.indexOf(String(b.jam).slice(0,5));});
-if(subset.length!==5){document.getElementById('status').textContent='Data lima waktu belum lengkap untuk '+loc+' pada '+date+'.';return;}
-current={location:loc,date:date,items:subset};var svg=document.getElementById('posterSvg');svg.innerHTML=makePoster(loc,date,subset);svg.style.display='block';document.getElementById('loading').style.display='none';document.getElementById('status').textContent='Data siap · '+subset.length+' waktu · '+(subset[0].location_name||loc);window.__ANEMOS_READY__=true;}
-function populate(){var loc=params.get('location');if(loc&&['dago','jatinangor'].indexOf(loc)>=0)document.getElementById('location').value=loc;
-var select=document.getElementById('date'),dates=Array.from(new Set(rows.filter(function(r){return r.location_slug===document.getElementById('location').value;}).map(function(r){return r.target_date;}))).sort();select.innerHTML='';
-dates.forEach(function(d){var o=document.createElement('option');o.value=d;o.textContent=dateLabel(d);select.appendChild(o);});
-var requested=params.get('date');if(requested&&dates.indexOf(requested)>=0)select.value=requested;else if(dates.length)select.value=dates[0];render();}
-function download(){if(!current)return;var svg=document.getElementById('posterSvg'),source=new XMLSerializer().serializeToString(svg),blob=new Blob([source],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),img=new Image();
-img.onload=function(){var c=document.createElement('canvas');c.width=1080;c.height=1920;var ctx=c.getContext('2d');ctx.drawImage(img,0,0,1080,1920);URL.revokeObjectURL(url);c.toBlob(function(png){var a=document.createElement('a');a.href=URL.createObjectURL(png);a.download='anemos-'+current.location+'-'+current.date+'.png';a.click();URL.revokeObjectURL(a.href);},'image/png');};
-img.onerror=function(){URL.revokeObjectURL(url);document.getElementById('status').textContent='Gagal membuat PNG. Coba muat ulang.';};img.src=url;}
-document.getElementById('refresh').addEventListener('click',render);document.getElementById('location').addEventListener('change',populate);document.getElementById('download').addEventListener('click',download);
-fetch(CSV_URL,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(t){rows=csvParse(t);if(!rows.length)throw new Error('CSV kosong');populate();}).catch(function(e){document.getElementById('loading').textContent='Gagal memuat CSV: '+e.message;document.getElementById('status').textContent='Periksa data/forecast.csv';});
-})();
+*{box-sizing:border-box}body{margin:0;background:#eef1f4;color:#29276f;font-family:Arial,sans-serif}.wrap{max-width:1120px;margin:auto;padding:24px}.panel{background:white;border:1px solid #dce2e8;border-radius:16px;padding:18px;display:flex;gap:12px;align-items:end;flex-wrap:wrap}.field{display:grid;gap:6px;font-weight:700;font-size:13px}select,button{font:inherit;padding:11px 14px;border:1px solid #ccd5df;border-radius:9px;background:white;color:#29276f}button{background:#29276f;color:white;border:0;font-weight:700;cursor:pointer}#poster{display:block;width:min(100%,540px);height:auto;margin:24px auto;background:white;box-shadow:0 10px 30px #172e5930}.muted{color:#627187;font-size:13px;margin-top:12px}
+</style></head><body><main class="wrap"><h1>Anemos Outlook</h1><p>METEOROLOGICAL DAILY BRIEF</p><section class="panel"><label class="field">Lokasi<select id="location"><option value="dago">Kota Bandung</option><option value="jatinangor">Jatinangor</option></select></label><label class="field">Tanggal<select id="date"></select></label><button id="show">Tampilkan poster</button><button id="download">Unduh PNG</button></section><p class="muted">Poster dibuat otomatis dari data ensemble. Pembaruan mengikuti jadwal GitHub Actions.</p><img id="poster" alt="Poster Anemos Outlook"><p id="status" class="muted"></p></main><script>
+const $=id=>document.getElementById(id);let manifest=[];
+async function init(){try{const r=await fetch('./output/manifest.json',{cache:'no-store'});if(!r.ok)throw Error('Manifest belum tersedia');manifest=await r.json();const dates=[...new Set(manifest.map(x=>x.date))].sort().reverse();$('date').innerHTML=dates.map(d=>'<option value="'+d+'">'+d+'</option>').join('');show();}catch(e){$('status').textContent=e.message+' — jalankan workflow Generate Anemos Outlook.'}}
+function show(){const item=manifest.find(x=>x.location===$('location').value&&x.date===$('date').value);if(!item){$('status').textContent='Poster untuk pilihan ini belum tersedia.';return;}$('poster').src='./output/'+item.file+'?v='+Date.now();$('status').textContent='Poster '+item.location+' · '+item.date;}
+$('show').onclick=show;$('location').onchange=show;$('date').onchange=show;$('download').onclick=()=>{const a=document.createElement('a');a.href=$('poster').src;a.download='anemos-outlook.png';a.click()};init();
 </script></body></html>
