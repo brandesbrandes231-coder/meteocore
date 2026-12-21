@@ -100,8 +100,8 @@ def stock_tile_index(label, hour):
 def load_guide_assets():
     # HD visual stock cropped from the supplied 300-DPI Anemos guide.
     sheet = Image.open(ASSET_DIR / 'visual_stock.jpg').convert('RGB')
-    tiles = [sheet.crop(((i % 3) * 200 + 5, (i // 3) * 200 + 5, (i % 3) * 200 + 195, (i // 3) * 200 + 195)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
-    hmme = sheet.crop((490, 600, 600, 700)).convert('RGBA')
+    tiles = [sheet.crop(((i % 3) * 140 + 2, (i // 3) * 140 + 2, (i % 3) * 140 + 137, (i // 3) * 140 + 137)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
+    hmme = sheet.crop((350, 420, 420, 490)).convert('RGBA')
     return tiles, hmme
 
 def metric_icon(d,x,y,kind):
