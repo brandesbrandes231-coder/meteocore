@@ -1,5 +1,11 @@
 name: Generate Anemos Outlook
 on:
+  push:
+    paths:
+      - 'scripts/render_posters.py'
+      - 'index.html'
+      - 'requirements.txt'
+      - '.github/workflows/generate-outlook.yml'
   workflow_dispatch:
     inputs:
       date:
