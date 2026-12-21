@@ -84,6 +84,8 @@ def theme(label, night=False):
     if 'hujan lebat' in s: return '#033e84','#41638a','#ffffff','rain-heavy'
     if 'hujan sedang' in s: return '#04499c','#6892c4','#ffffff','rain-medium'
     if 'hujan' in s: return '#0562d0','#76c1ec',NAVY,'rain-light'
+    if 'cerah berawan' in s and night: return '#b4a7d6','#c7bddf',NAVY,'cloud-night'
+    if 'cerah berawan' in s: return '#64caf2','#a2dff7',NAVY,'cloud-sun'
     if 'cerah' in s and night: return '#8e7cc3','#b4a7d6','#ffffff','clear-night'
     if 'cerah' in s: return '#fdca40','#fff297',NAVY,'sun'
     if 'berawan' in s and night: return '#b4a7d6','#c7bddf',NAVY,'cloud-night'
@@ -96,6 +98,7 @@ def stock_tile_index(label, hour):
     if 'hujan lebat' in s: return 5
     if 'hujan sedang' in s: return 4
     if 'hujan' in s: return 3
+    if 'cerah berawan' in s: return 7 if hour >= 19 else 0
     if 'cerah' in s and hour >= 19: return 8
     if 'cerah' in s: return 1
     if 'berawan' in s and hour >= 19: return 7
@@ -196,11 +199,11 @@ def render(rows, loc, date_s, target):
         d=ImageDraw.Draw(im)
 
         # Vertical observation time.
-        layer=Image.new('RGBA',(90,184),(0,0,0,0))
+        layer=Image.new('RGBA',(184,80),(0,0,0,0))
         ld=ImageDraw.Draw(layer)
-        ld.text((8,65),row['jam'][:5].replace(':','.'),font=get_font('poppins',28,700),fill=DEEP)
+        ld.text((48,22),row['jam'][:5].replace(':','.'),font=get_font('poppins',28,700),fill=DEEP)
         layer=layer.rotate(90,expand=True)
-        im.paste(layer,(25,y+45),layer)
+        im.paste(layer,(28,y),layer)
         d=ImageDraw.Draw(im)
 
         # Dominant probability and the next two categories.
@@ -284,3 +287,5 @@ def main():
             print(f'OK {target.relative_to(ROOT)}')
     (OUT/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
 
+if __name__ == '__main__':
+    main()
