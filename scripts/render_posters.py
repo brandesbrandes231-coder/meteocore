@@ -14,7 +14,7 @@ FONT_DIR = ROOT / 'assets' / 'fonts'
 ASSET_DIR = ROOT / 'assets' / 'guide'
 W, H = 1080, 1920
 TIMES = ('10:00', '13:00', '16:00', '19:00', '22:00')
-NAVY = '#29276f'; DEEP = '#073b78'; CORAL = '#f45b45'; BLACK = '#101828'
+NAVY = '#2d266c'; DEEP = '#022f63'; CORAL = '#ff5a3c'; BLACK = '#101828'
 
 # Font roles follow the user's Canva specification. Cocomat Pro is substituted
 # with Nunito Sans ExtraBold because the proprietary font file was not supplied.
@@ -108,21 +108,21 @@ def load_guide_assets():
         sheet = atlas.crop((0, 400, 337, 1264))
         tiles = [sheet.crop((0, i * 96, 337, (i + 1) * 96)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
         hmme = Image.new('RGBA', (110, 110), (255, 255, 255, 0))
-    return tiles, hmme
+        metrics = {
+        'heat': sheet.crop((350,350,420,420)).convert('RGB'),
+        'temp': sheet.crop((430,350,500,420)).convert('RGB'),
+        'rh': sheet.crop((430,420,500,490)).convert('RGB'),
+    }
+    return tiles, hmme, metrics
 
-def metric_icon(d,x,y,kind):
-    if kind=='temp':
-        d.rounded_rectangle((x+10,y,x+25,y+48),radius=8,outline='#ff0754',width=5)
-        d.ellipse((x+4,y+39,x+31,y+66),outline='#ff0754',width=5)
-    elif kind=='rh':
-        d.ellipse((x,y+2,x+42,y+58),fill='#1e9fdf')
-        d.text((x+5,y+14),'%',font=get_font('poppins',25,700),fill='white')
-    else:
-        d.arc((x,y+4,x+52,y+57),190,350,fill=CORAL,width=5)
-        for a in (210,250,290,330):
-            ax,ay=math.cos(math.radians(a)),math.sin(math.radians(a))
-            d.line((x+26+25*ax,y+31+25*ay,x+26+38*ax,y+31+38*ay),fill=CORAL,width=5)
-        d.arc((x+11,y+18,x+41,y+50),20,160,fill=CORAL,width=4)
+def metric_icon(d,x,y,kind,metrics):
+    icon=metrics[kind].resize((46,46),Image.Resampling.LANCZOS).convert('RGBA')
+    px=icon.load()
+    for yy in range(icon.height):
+        for xx in range(icon.width):
+            r,g,b,a=px[xx,yy]
+            if r>245 and g>245 and b>245: px[xx,yy]=(255,255,255,0)
+    d._image.paste(icon,(x,y),icon)
 
 def fit_text(d, text, role, max_width, start_size, weight, min_size=16):
     size=start_size
@@ -136,10 +136,10 @@ def render(rows, loc, date_s, target):
     rows=sorted(rows,key=lambda r:TIMES.index(r['jam'][:5]))
     city={'dago':'Kota Bandung','jatinangor':'Jatinangor'}.get(loc, rows[0].get('location_name') or loc.title())
     # Canvas and header
-    im=Image.new('RGB',(W,H),'#f4f4f4'); d=ImageDraw.Draw(im)
-    tiles,hmme=load_guide_assets()
+    im=Image.new('RGB',(W,H),'#f5f3f5'); d=ImageDraw.Draw(im)
+    tiles,hmme,metric_icons=load_guide_assets()
     # Clean header with the official HD HMME mark and Anemos wordmark typography.
-    d.rounded_rectangle((28,28,1052,530),radius=28,fill='#f8f9fb',outline='#e1e6ee',width=2)
+    d.rounded_rectangle((28,28,1052,530),radius=28,fill='#ffffff',outline='#e1e6ee',width=2)
     d.text((72,58),'anemos',font=get_font('nunito',58,800),fill=NAVY)
     d.text((305,92),'OUTLOOK',font=get_font('poppins',19,700),fill=CORAL)
     d.text((72,142),'METEOROLOGICAL DAILY BRIEF',font=get_font('poppins',18,700),fill=DEEP)
@@ -152,7 +152,7 @@ def render(rows, loc, date_s, target):
     d.text((74,390),date_label(date_s),font=get_font('nunito',42,700),fill=CORAL)
     d.text((74,463),'Prakiraan probabilistik · 5 waktu pengamatan',font=get_font('poppins',18,400),fill='#667085')
     # Table shell
-    d.rounded_rectangle((28,568,1052,1682),radius=26,fill='#eeeeee',outline='#d9dfe8',width=2)
+    d.rounded_rectangle((28,568,1052,1682),radius=26,fill='#f5f3f5',outline='#d9dfe8',width=2)
     d.text((42,579),'WIB',font=get_font('poppins',27,700),fill=DEEP)
     d.text((350,579),'Kemungkinan Cuaca',font=get_font('nunito',35,800),fill=DEEP)
     d.text((830,584),'PARAMETER',font=get_font('poppins',15,700),fill='#667085')
@@ -166,7 +166,7 @@ def render(rows, loc, date_s, target):
         im.paste(tile,(339,y))
         d=ImageDraw.Draw(im)
         d.rectangle((523,y,800,y+184),fill=right_color)
-        d.rectangle((800,y,1038,y+184),fill='#f7f8fb')
+        d.rectangle((800,y,1038,y+184),fill='#f5f3f5')
         d.line((800,y,800,y+184),fill='#d6dce6',width=2)
         # Vertical hour labels
         ftime=get_font('poppins',30,700)
@@ -184,12 +184,12 @@ def render(rows, loc, date_s, target):
         vals=[('temp',f'{fmt(t)}°C (± {fmt(num(row,"temp_error"))})'),('rh',f'{fmt_int(rh)}% (± {fmt_int(num(row,"rh_error"))})'),('heat',f'{fmt(hi)}°C (± {fmt(num(row,"heat_index_error"))})')]
         for j,(kindm,value) in enumerate(vals):
             yy=y+7+j*56
-            metric_icon(d,814,yy,kindm)
+            metric_icon(d,814,yy,kindm,metric_icons)
             d.text((858,yy+8),value,font=fit_text(d,value,'poppins',174,18,700,13),fill=NAVY)
             if kindm=='heat': d.text((858,yy+32),heat_label(hi),font=get_font('poppins',15,400),fill='#526078')
         d.line((42,y+192,1038,y+192),fill='white',width=4)
     # Footer legend and experimental note
-    d.rounded_rectangle((28,1695,1052,1888),radius=24,fill='#f5f7fb',outline='#dce3ed',width=2)
+    d.rounded_rectangle((28,1695,1052,1888),radius=24,fill='#f5f3f5',outline='#dce3ed',width=2)
     d.text((58,1720),'KETERANGAN',font=get_font('poppins',18,700),fill=DEEP)
     d.text((58,1755),'Persentase menunjukkan peluang kategori cuaca pada waktu tersebut.',font=get_font('poppins',18,400),fill='#344054')
     d.text((58,1805),'Prediksi ini bersifat eksperimental.',font=get_font('poppins',22,700),fill=CORAL)
