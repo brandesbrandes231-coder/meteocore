@@ -161,7 +161,6 @@ def render(rows, loc, date_s, target):
         cats=categories(row)
         primary=cats[0][0] if cats else row.get('dominant_category','Berawan')
         tile=tiles[stock_tile_index(primary, int(row['jam'][:2]))]
-        im.paste(tile,(125,y)); d=ImageDraw.Draw(im)
         right_color=tile.getpixel((175,90))
         d.rectangle((339,y,800,y+184),fill=right_color)
         im.paste(tile,(339,y))
@@ -176,10 +175,10 @@ def render(rows, loc, date_s, target):
         layer=layer.rotate(90,expand=True)
         im.paste(layer,(37,y+39),layer); d=ImageDraw.Draw(im)
         # Probability labels, dominant category bold
-        for j,(label,val) in enumerate(cats):
+        for j,(label,val) in enumerate(cats[:3]):
             s=f'{round(val):d}% {label}'
-            f=fit_text(d,s,'poppins',445,31 if j==0 else 28,700 if j==0 else 400,19)
-            d.text((540,y+20+j*46),s,font=fit_text(d,s,'poppins',245,26 if j==0 else 22,700 if j==0 else 400,16),fill=BLACK)
+            f=fit_text(d,s,'poppins',245,25 if j==0 else 21,700 if j==0 else 400,15)
+            d.text((540,y+20+j*49),s,font=f,fill=BLACK)
         # Right-side metrics
         t=num(row,'temp_mean'); rh=num(row,'rh_mean'); hi=num(row,'heat_index_mean')
         vals=[('temp',f'{fmt(t)}°C (± {fmt(num(row,"temp_error"))})'),('rh',f'{fmt_int(rh)}% (± {fmt_int(num(row,"rh_error"))})'),('heat',f'{fmt(hi)}°C (± {fmt(num(row,"heat_index_error"))})')]
@@ -212,9 +211,23 @@ def main():
         target_dates=[args.date]
     else:
         today=datetime.now(ZoneInfo('Asia/Jakarta')).date().isoformat()
-        target_dates=[d for d in available if d >= today][:3]
+        today_date=datetime.fromisoformat(today).date()
+        wanted={(today_date+timedelta(days=i)).isoformat() for i in range(3)}
+        complete_dates=set()
+        for date_s in available:
+            if date_s not in wanted:
+                continue
+            valid=True
+            for loc in args.locations:
+                hours={r['jam'][:5] for r in rows if r['location_slug']==loc and r['target_date']==date_s}
+                if not set(TIMES).issubset(hours):
+                    valid=False
+                    break
+            if valid:
+                complete_dates.add(date_s)
+        target_dates=sorted(complete_dates)
     if not target_dates:
-        raise SystemExit('Data CSV belum mencakup hari ini, besok, dan lusa.')
+        raise SystemExit('CSV belum memiliki data lengkap untuk minimal satu dari tiga hari (hari ini, besok, lusa) pada seluruh lokasi yang dipilih.')
     OUT.mkdir(parents=True,exist_ok=True)
     manifest=[]
     for date_s in target_dates:
