@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Anemos Outlook daily briefs from the ensemble CSV."""
+"""Render Anemos Outlook daily briefs from the ensemble CSV. Typography roles follow the Canva brief."""
 from __future__ import annotations
 import argparse, csv, json, math
 from datetime import date
