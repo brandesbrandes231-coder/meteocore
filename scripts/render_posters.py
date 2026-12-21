@@ -132,7 +132,7 @@ def fit_text(d, text, role, max_width, start_size, weight, min_size=16):
 
 def render(rows, loc, date_s, target):
     rows=sorted(rows,key=lambda r:TIMES.index(r['jam'][:5]))
-    city=rows[0].get('location_name') or loc.title()
+    city={'dago':'Kota Bandung','jatinangor':'Jatinangor'}.get(loc, rows[0].get('location_name') or loc.title())
     im=Image.new('RGB',(W,H),'#f4f4f4'); d=ImageDraw.Draw(im)
     drop_pattern(d)
     d.rounded_rectangle((760,76,1048,205),radius=68,fill='#ffffff')
