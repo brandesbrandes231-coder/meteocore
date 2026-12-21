@@ -14,7 +14,7 @@ FONT_DIR = ROOT / 'assets' / 'fonts'
 ASSET_DIR = ROOT / 'assets' / 'guide'
 W, H = 1080, 1920
 TIMES = ('10:00', '13:00', '16:00', '19:00', '22:00')
-NAVY = '#2d266c'; DEEP = '#022f63'; CORAL = '#f95738'; BLACK = '#080808'
+NAVY = '#29276f'; DEEP = '#073b78'; CORAL = '#f45b45'; BLACK = '#101828'
 
 # Font roles follow the user's Canva specification. Cocomat Pro is substituted
 # with Nunito Sans ExtraBold because the proprietary font file was not supplied.
@@ -145,17 +145,20 @@ def render(rows, loc, date_s, target):
     d.text((90,338),city,font=city_font,fill=NAVY)
     d.text((90,454),date_label(date_s),font=get_font('nunito',42,700),fill=CORAL)
     # Table shell
-    d.rounded_rectangle((28,568,1052,1692),radius=28,fill='#eeeeee')
-    d.text((39,574),'WIB',font=get_font('poppins',31,700),fill=DEEP)
-    d.text((350,574),'Kemungkinan Cuaca',font=get_font('nunito',38,800),fill=DEEP)
+    d.rounded_rectangle((28,568,1052,1682),radius=26,fill='#eeeeee',outline='#d9dfe8',width=2)
+    d.text((42,579),'WIB',font=get_font('poppins',27,700),fill=DEEP)
+    d.text((350,579),'Kemungkinan Cuaca',font=get_font('nunito',35,800),fill=DEEP)
+    d.text((830,584),'PARAMETER',font=get_font('poppins',15,700),fill='#667085')
     for i,row in enumerate(rows):
-        y=625+i*207
+        y=630+i*204
         cats=categories(row)
         primary=cats[0][0] if cats else row.get('dominant_category','Berawan')
         tile=tiles[stock_tile_index(primary, int(row['jam'][:2]))]
         im.paste(tile,(125,y)); d=ImageDraw.Draw(im)
         right_color=tile.getpixel((500,90))
-        d.rectangle((339,y,800,y+190),fill=right_color)
+        d.rectangle((339,y,800,y+184),fill=right_color)
+        d.rectangle((800,y,1038,y+184),fill='#f7f8fb')
+        d.line((800,y,800,y+184),fill='#d6dce6',width=2)
         # Vertical hour labels
         ftime=get_font('poppins',30,700)
         layer=Image.new('RGBA',(115,185),(0,0,0,0)); ld=ImageDraw.Draw(layer)
@@ -166,16 +169,16 @@ def render(rows, loc, date_s, target):
         for j,(label,val) in enumerate(cats):
             s=f'{round(val):d}% {label}'
             f=fit_text(d,s,'poppins',445,31 if j==0 else 28,700 if j==0 else 400,19)
-            d.text((363,y+20+j*47),s,font=f,fill=BLACK)
+            d.text((365,y+18+j*46),s,font=f,fill=BLACK)
         # Right-side metrics
         t=num(row,'temp_mean'); rh=num(row,'rh_mean'); hi=num(row,'heat_index_mean')
         vals=[('temp',f'{fmt(t)}°C (± {fmt(num(row,"temp_error"))})'),('rh',f'{fmt_int(rh)}% (± {fmt_int(num(row,"rh_error"))})'),('heat',f'{fmt(hi)}°C (± {fmt(num(row,"heat_index_error"))})')]
         for j,(kindm,value) in enumerate(vals):
-            yy=y+4+j*57
-            metric_icon(d,817,yy,kindm)
-            d.text((870,yy+6),value,font=fit_text(d,value,'poppins',174,20,700,14),fill=NAVY)
-            if kindm=='heat': d.text((870,yy+32),heat_label(hi),font=get_font('poppins',17,400),fill=NAVY)
-        d.line((28,y+196,1052,y+196),fill='white',width=6)
+            yy=y+7+j*56
+            metric_icon(d,814,yy,kindm)
+            d.text((858,yy+8),value,font=fit_text(d,value,'poppins',174,18,700,13),fill=NAVY)
+            if kindm=='heat': d.text((858,yy+32),heat_label(hi),font=get_font('poppins',15,400),fill='#526078')
+        d.line((42,y+192,1038,y+192),fill='white',width=4)
     # Footer legend and experimental note
     im.paste(footer,(0,1690))
     im.save(target,optimize=True)
