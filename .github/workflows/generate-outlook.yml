@@ -43,7 +43,7 @@ jobs:
           test -s "assets/fonts/Poppins-Bold.ttf"
       - name: Download latest ensemble forecast
         run: |
-          mkdir -p data output
+          mkdir -p data docs/output
           curl --fail --location --retry 3 "https://raw.githubusercontent.com/Marcooo20-D/weather-forecast/gh-pages/ensemble_all_locations.csv" --output data/forecast.csv
           test -s data/forecast.csv
       - name: Generate Dago and Jatinangor posters
@@ -55,5 +55,5 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/forecast.csv output/
+          git add data/forecast.csv docs/output/
           if ! git diff --cached --quiet; then git commit -m "Update Anemos Outlook forecast"; git push; else echo "No changes"; fi
