@@ -3,6 +3,7 @@
 # Visual stock atlas is stored in assets/guide/anemos_guide_assets.jpg.
 from __future__ import annotations
 import argparse, csv, json, math, base64, io
+from collections import Counter
 from datetime import date, timedelta, datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -106,6 +107,25 @@ def stock_tile_index(label, hour):
     if 'berawan' in s: return 0
     return 2
 
+def daily_palette(rows):
+    """Choose a restrained paper tint and accent from the modal 5-slot category."""
+    counts=Counter()
+    for row in rows:
+        cats=categories(row)
+        label=cats[0][0] if cats else row.get('dominant_category','Berawan')
+        hour=int(row['jam'][:2])
+        if hour>=19 and any(k in label.lower() for k in ('cerah','berawan')):
+            label += ' (Malam)'
+        counts[label]+=1
+    dominant=counts.most_common(1)[0][0] if counts else 'Berawan'
+    s=dominant.lower()
+    if 'hujan' in s or 'petir' in s: return '#edf5fc','#1767b4'
+    if 'cerah' in s and 'malam' in s: return '#f1eef9','#7662a8'
+    if 'cerah' in s: return '#fff8e8','#e7b52e'
+    if 'berawan' in s and 'malam' in s: return '#f1eef8','#8276a5'
+    if 'berawan' in s: return '#f2f5f6','#8c9aa5'
+    return '#f5f3f7','#645b91'
+
 def load_guide_assets():
     # Prefer recovered high-resolution source assets when present; keep the
     # existing repository atlas as a safe fallback until all source files land.
@@ -149,29 +169,32 @@ def load_guide_assets():
     return tiles, hmme, metrics, wordmark, institution
 
 def metric_icon(d,x,y,kind,metrics):
+    # Keep all three metric symbols inside a compact 40 px visual cell.
     icon=metrics.get(kind)
     if icon is not None:
-        icon=icon.resize((34,34),Image.Resampling.LANCZOS).convert('RGBA')
+        icon=icon.copy().convert('RGBA')
+        icon.thumbnail((36,36),Image.Resampling.LANCZOS)
         px=icon.load()
         for yy in range(icon.height):
             for xx in range(icon.width):
                 r,g,b,a=px[xx,yy]
                 if r>245 and g>245 and b>245: px[xx,yy]=(255,255,255,0)
-        d._image.paste(icon,(x,y),icon)
+        d._image.paste(icon,(x+(36-icon.width)//2,y+(40-icon.height)//2),icon)
         return
-    # Safe fallback until the original HD stock atlas is uploaded.
+    # Compact fallbacks preserve alignment until original HD metric assets ship.
     if kind=='temp':
-        d.rounded_rectangle((x+10,y,x+25,y+48),radius=8,outline='#ff0754',width=5)
-        d.ellipse((x+4,y+39,x+31,y+66),outline='#ff0754',width=5)
+        d.rounded_rectangle((x+14,y+1,x+23,y+26),radius=5,outline='#ff0754',width=3)
+        d.ellipse((x+8,y+21,x+29,y+41),outline='#ff0754',width=3)
+        d.line((x+18,y+9,x+18,y+30),fill='#ff0754',width=3)
     elif kind=='rh':
-        d.ellipse((x,y+2,x+42,y+58),fill='#1e9fdf')
-        d.text((x+5,y+14),'%',font=get_font('poppins',25,700),fill='white')
+        d.ellipse((x+4,y+1,x+34,y+39),fill='#1e9fdf')
+        d.text((x+9,y+9),'%',font=get_font('poppins',16,700),fill='white')
     else:
-        d.arc((x,y+4,x+52,y+57),190,350,fill='#ff5a3c',width=5)
-        for angle in (210,250,290,330):
-            ax,ay=math.cos(math.radians(angle)),math.sin(math.radians(angle))
-            d.line((x+26+25*ax,y+31+25*ay,x+26+38*ax,y+31+38*ay),fill='#ff5a3c',width=5)
-        d.arc((x+11,y+18,x+41,y+50),20,160,fill='#ff5a3c',width=4)
+        d.arc((x+5,y+3,x+34,y+29),185,355,fill='#ff5a3c',width=3)
+        for xx in (10,19,28):
+            d.line((x+xx,y+1,x+xx,y+7),fill='#ff5a3c',width=3)
+        d.arc((x+7,y+20,x+17,y+38),190,350,fill='#ff5a3c',width=3)
+        d.arc((x+20,y+20,x+30,y+38),190,350,fill='#ff5a3c',width=3)
 def fit_text(d, text, role, max_width, start_size, weight, min_size=16):
     size=start_size
     while size>min_size:
@@ -183,8 +206,11 @@ def fit_text(d, text, role, max_width, start_size, weight, min_size=16):
 def render(rows, loc, date_s, target):
     rows=sorted(rows,key=lambda r:TIMES.index(r['jam'][:5]))
     city={'dago':'Kota Bandung','jatinangor':'Jatinangor'}.get(loc, rows[0].get('location_name') or loc.title())
-    im=Image.new('RGB',(W,H),'#f5f3f5')
+    paper,accent=daily_palette(rows)
+    im=Image.new('RGB',(W,H),paper)
     d=ImageDraw.Draw(im)
+    d.rectangle((0,0,W,14),fill=accent)
+    d.rectangle((0,H-14,W,H),fill=accent)
     tiles,hmme,metric_icons,wordmark,institution=load_guide_assets()
 
     # Header: compact brand area, matching the supplied Anemos poster proportions.
@@ -194,13 +220,13 @@ def render(rows, loc, date_s, target):
     else:
         d.text((76,205),'anemos',font=get_font('nunito',61,800),fill=NAVY)
         d.text((305,240),'OUTLOOK',font=get_font('arimo',25,700),fill=DEEP)
-    d.rounded_rectangle((800,66,1040,190),radius=30,fill='#ffffff')
+    # Do not draw an empty white badge when official institution artwork is absent.
     if institution is not None:
-        institution=institution.resize((220,110),Image.Resampling.LANCZOS)
+        institution.thumbnail((220,110),Image.Resampling.LANCZOS)
         im.paste(institution,(810,73))
-    else:
-        hmme.thumbnail((105,105),Image.Resampling.LANCZOS)
-        im.paste(hmme,(900,80),hmme)
+    elif hmme.getbbox():
+        hmme.thumbnail((76,76),Image.Resampling.LANCZOS)
+        im.paste(hmme,(930,82),hmme)
     d=ImageDraw.Draw(im)
 
     city_font=fit_text(d,city,'nunito',850,76,800,40)
@@ -251,11 +277,12 @@ def render(rows, loc, date_s, target):
             ('heat',f'{fmt(hi)}°C (± {fmt(num(row,"heat_index_error"))})')
         ]
         for j,(kindm,value) in enumerate(vals):
-            yy=y+10+j*57
-            metric_icon(d,780,yy,kindm,metric_icons)
-            d.text((822,yy+10),value,font=fit_text(d,value,'poppins',205,16,700,12),fill=NAVY)
+            yy=y+7+j*58
+            metric_icon(d,780,yy+4,kindm,metric_icons)
+            value_font=fit_text(d,value,'poppins',210,15,700,12)
+            d.text((824,yy+5),value,font=value_font,fill=NAVY)
             if kindm=='heat':
-                d.text((822,yy+33),heat_label(hi),font=get_font('poppins',13,400),fill='#526078')
+                d.text((824,yy+28),heat_label(hi),font=get_font('poppins',12,400),fill='#526078')
         d.line((24,y+190,1040,y+190),fill='#ffffff',width=4)
 
     # Compact legend and experimental disclaimer.
