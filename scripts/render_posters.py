@@ -142,11 +142,9 @@ def load_guide_assets():
             raw = base64.b64decode(wordmark_b64.read_text(encoding='ascii').strip())
             wordmark = Image.open(io.BytesIO(raw)).convert('RGBA')
             ImageDraw.floodfill(wordmark, (0, 0), (255, 255, 255, 0), thresh=24)
-    institution = None
-    institution_b64 = ASSET_DIR / 'institution_logos.jpg.b64'
-    if institution_b64.exists():
-        raw = base64.b64decode(institution_b64.read_text(encoding='ascii').strip())
-        institution = Image.open(io.BytesIO(raw)).convert('RGB')
+    # Institution artwork is optional. Never decode placeholder text as an image.
+    institution_path = ASSET_DIR / 'institution_logos.jpg'
+    institution = Image.open(institution_path).convert('RGB') if institution_path.exists() else None
     return tiles, hmme, metrics, wordmark, institution
 
 def metric_icon(d,x,y,kind,metrics):
