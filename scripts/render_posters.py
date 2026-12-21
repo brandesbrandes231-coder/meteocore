@@ -3,7 +3,8 @@
 # Visual stock atlas is stored in assets/guide/anemos_guide_assets.jpg.
 from __future__ import annotations
 import argparse, csv, json, math
-from datetime import date
+from datetime import date, timedelta, datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -180,17 +181,35 @@ def render(rows, loc, date_s, target):
     im.save(target,optimize=True)
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--date',default=''); ap.add_argument('--locations',nargs='+',default=['dago','jatinangor'],choices=['dago','jatinangor']); ap.add_argument('--csv',default='data/forecast.csv'); args=ap.parse_args()
-    with (ROOT/args.csv).open(encoding='utf-8-sig',newline='') as f: rows=list(csv.DictReader(f))
-    dates=sorted({r['target_date'] for r in rows})
-    if not dates: raise SystemExit('CSV tidak memiliki tanggal prakiraan.')
-    date_s=args.date or dates[-1]
-    OUT.mkdir(parents=True,exist_ok=True); manifest=[]
-    for loc in args.locations:
-        selected=[r for r in rows if r['location_slug']==loc and r['target_date']==date_s and r['jam'][:5] in TIMES]
-        bytime={r['jam'][:5]:r for r in selected}
-        if set(bytime)!=set(TIMES): raise SystemExit(f'Data {loc} {date_s} tidak lengkap: {sorted(bytime)}')
-        target=OUT/f'anemos-{loc}-{date_s}.png'; render([bytime[t] for t in TIMES],loc,date_s,target)
-        manifest.append({'location':loc,'date':date_s,'file':target.name}); print(f'OK {target.relative_to(ROOT)}')
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--date',default='')
+    ap.add_argument('--locations',nargs='+',default=['dago','jatinangor'],choices=['dago','jatinangor'])
+    ap.add_argument('--csv',default='data/forecast.csv')
+    args=ap.parse_args()
+    with (ROOT/args.csv).open(encoding='utf-8-sig',newline='') as f:
+        rows=list(csv.DictReader(f))
+    available=sorted({r['target_date'] for r in rows})
+    if not available:
+        raise SystemExit('CSV tidak memiliki tanggal prakiraan.')
+    if args.date:
+        target_dates=[args.date]
+    else:
+        today=datetime.now(ZoneInfo('Asia/Jakarta')).date()
+        wanted={(today+timedelta(days=i)).isoformat() for i in range(3)}
+        target_dates=[d for d in available if d in wanted]
+    if not target_dates:
+        raise SystemExit('Data CSV belum mencakup hari ini, besok, dan lusa.')
+    OUT.mkdir(parents=True,exist_ok=True)
+    manifest=[]
+    for date_s in target_dates:
+        for loc in args.locations:
+            selected=[r for r in rows if r['location_slug']==loc and r['target_date']==date_s and r['jam'][:5] in TIMES]
+            bytime={r['jam'][:5]:r for r in selected}
+            if set(bytime)!=set(TIMES):
+                raise SystemExit(f'Data {loc} {date_s} tidak lengkap: {sorted(bytime)}')
+            target=OUT/f'anemos-{loc}-{date_s}.png'
+            render([bytime[t] for t in TIMES],loc,date_s,target)
+            manifest.append({'location':loc,'date':date_s,'file':target.name})
+            print(f'OK {target.relative_to(ROOT)}')
     (OUT/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
-if __name__=='__main__': main()
+
