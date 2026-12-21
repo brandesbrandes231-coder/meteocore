@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'scripts/render_posters.py'
+      - 'assets/fonts/**'
       - 'index.html'
       - 'requirements.txt'
       - '.github/workflows/generate-outlook.yml'
@@ -29,6 +30,15 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Download typography
+        run: |
+          mkdir -p assets/fonts
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/arimo/Arimo%5Bwght%5D.ttf" --output "assets/fonts/Arimo[wght].ttf"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/nunitosans/NunitoSans%5BYTLC%2Copsz%2Cwdth%2Cwght%5D.ttf" --output "assets/fonts/NunitoSans[YTLC,opsz,wdth,wght].ttf"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins%5Bwght%5D.ttf" --output "assets/fonts/Poppins[wght].ttf"
+          test -s "assets/fonts/Arimo[wght].ttf"
+          test -s "assets/fonts/NunitoSans[YTLC,opsz,wdth,wght].ttf"
+          test -s "assets/fonts/Poppins[wght].ttf"
       - name: Download latest ensemble forecast
         run: |
           mkdir -p data docs/output
