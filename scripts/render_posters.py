@@ -126,7 +126,7 @@ def load_guide_assets():
 def metric_icon(d,x,y,kind,metrics):
     icon=metrics.get(kind)
     if icon is not None:
-        icon=icon.resize((46,46),Image.Resampling.LANCZOS).convert('RGBA')
+        icon=icon.resize((34,34),Image.Resampling.LANCZOS).convert('RGBA')
         px=icon.load()
         for yy in range(icon.height):
             for xx in range(icon.width):
@@ -164,7 +164,7 @@ def render(rows, loc, date_s, target):
 
     # Header: compact brand area, matching the supplied Anemos poster proportions.
     d.text((76,205),'anemos',font=get_font('nunito',61,800),fill=NAVY)
-    d.text((287,240),'OUTLOOK',font=get_font('arimo',25,700),fill=DEEP)
+    d.text((305,240),'OUTLOOK',font=get_font('arimo',25,700),fill=DEEP)
     d.text((76,292),'METEOROLOGICAL DAILY BRIEF',font=get_font('poppins',17,700),fill=DEEP)
     d.rounded_rectangle((850,72,1032,190),radius=30,fill='#ffffff')
     hmme.thumbnail((105,105),Image.Resampling.LANCZOS)
@@ -178,7 +178,6 @@ def render(rows, loc, date_s, target):
     # Five forecast rows: time | original weather tile | probability | parameters.
     d.text((37,572),'WIB',font=get_font('poppins',25,700),fill=DEEP)
     d.text((320,572),'Kemungkinan Cuaca',font=get_font('nunito',32,800),fill=DEEP)
-    d.text((755,578),'PARAMETER',font=get_font('poppins',14,700),fill='#667085')
 
     row_top=620
     row_h=204
@@ -193,9 +192,9 @@ def render(rows, loc, date_s, target):
 
         # Row backgrounds and separators.
         d.rectangle((24,y,112,y+184),fill='#f0f0f0')
-        d.rectangle((305,y,700,y+184),fill=prob_color)
-        d.rectangle((700,y,1040,y+184),fill='#f0f0f0')
-        im.paste(tile,(120,y+2))
+        d.rectangle((315,y,770,y+184),fill=prob_color)
+        d.rectangle((770,y,1040,y+184),fill='#f0f0f0')
+        im.paste(tile,(130,y+2))
         d=ImageDraw.Draw(im)
 
         # Vertical observation time.
@@ -209,8 +208,8 @@ def render(rows, loc, date_s, target):
         # Dominant probability and the next two categories.
         for j,(label,val) in enumerate(cats[:3]):
             line=f'{round(val):d}% {label}'
-            font=fit_text(d,line,'poppins',365,27 if j==0 else 22,700 if j==0 else 400,15)
-            d.text((325,y+24+j*48),line,font=font,fill=text_color)
+            font=fit_text(d,line,'poppins',430,27 if j==0 else 22,700 if j==0 else 400,15)
+            d.text((335,y+24+j*48),line,font=font,fill=text_color)
 
         # Meteorological parameters.
         t=num(row,'temp_mean'); rh=num(row,'rh_mean'); hi=num(row,'heat_index_mean')
@@ -221,10 +220,10 @@ def render(rows, loc, date_s, target):
         ]
         for j,(kindm,value) in enumerate(vals):
             yy=y+10+j*57
-            metric_icon(d,718,yy,kindm,metric_icons)
-            d.text((762,yy+10),value,font=fit_text(d,value,'poppins',255,18,700,13),fill=NAVY)
+            metric_icon(d,780,yy,kindm,metric_icons)
+            d.text((822,yy+10),value,font=fit_text(d,value,'poppins',205,16,700,12),fill=NAVY)
             if kindm=='heat':
-                d.text((762,yy+33),heat_label(hi),font=get_font('poppins',14,400),fill='#526078')
+                d.text((822,yy+33),heat_label(hi),font=get_font('poppins',13,400),fill='#526078')
         d.line((24,y+190,1040,y+190),fill='#ffffff',width=4)
 
     # Compact legend and experimental disclaimer.
@@ -234,7 +233,7 @@ def render(rows, loc, date_s, target):
     positions=[190,475,760]
     for (kind,label),x in zip(legend_items,positions):
         metric_icon(d,x,legend_y+20,kind,metric_icons)
-        d.text((x+48,legend_y+30),label,font=get_font('poppins',18,700),fill=DEEP)
+        d.text((x+48,legend_y+30),label,font=get_font('poppins',16,400),fill=DEEP)
     d.text((42,1790),'Prediksi ini bersifat eksperimental.',font=get_font('poppins',22,700),fill=CORAL)
     d.text((42,1834),'Gunakan informasi resmi BMKG untuk keputusan keselamatan.',font=get_font('poppins',16,400),fill='#667085')
     im.save(target,optimize=True)
