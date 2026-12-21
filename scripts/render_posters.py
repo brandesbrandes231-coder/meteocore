@@ -21,7 +21,7 @@ _CACHE = {}
 def get_font(role: str, size: int, weight: int = 400):
     key = (role, size, weight)
     if key in _CACHE: return _CACHE[key]
-    path = FONT_FILES[role]
+    path = (FONT_DIR / ('Poppins-Bold.ttf' if weight >= 700 else 'Poppins-Regular.ttf')) if role == 'poppins' else FONT_FILES[role]
     if not path.exists():
         fallbacks = {
             'arimo': '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
