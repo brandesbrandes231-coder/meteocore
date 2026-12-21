@@ -116,14 +116,29 @@ def load_guide_assets():
         metrics = {k: Image.new('RGB', (70,70), (255,255,255)) for k in ('temp','rh','heat')}
     return tiles, hmme, metrics
 def metric_icon(d,x,y,kind,metrics):
-    icon=metrics[kind].resize((46,46),Image.Resampling.LANCZOS).convert('RGBA')
-    px=icon.load()
-    for yy in range(icon.height):
-        for xx in range(icon.width):
-            r,g,b,a=px[xx,yy]
-            if r>245 and g>245 and b>245: px[xx,yy]=(255,255,255,0)
-    d._image.paste(icon,(x,y),icon)
-
+    icon=metrics.get(kind)
+    if icon is not None:
+        icon=icon.resize((46,46),Image.Resampling.LANCZOS).convert('RGBA')
+        px=icon.load()
+        for yy in range(icon.height):
+            for xx in range(icon.width):
+                r,g,b,a=px[xx,yy]
+                if r>245 and g>245 and b>245: px[xx,yy]=(255,255,255,0)
+        d._image.paste(icon,(x,y),icon)
+        return
+    # Safe fallback until the original HD stock atlas is uploaded.
+    if kind=='temp':
+        d.rounded_rectangle((x+10,y,x+25,y+48),radius=8,outline='#ff0754',width=5)
+        d.ellipse((x+4,y+39,x+31,y+66),outline='#ff0754',width=5)
+    elif kind=='rh':
+        d.ellipse((x,y+2,x+42,y+58),fill='#1e9fdf')
+        d.text((x+5,y+14),'%',font=get_font('poppins',25,700),fill='white')
+    else:
+        d.arc((x,y+4,x+52,y+57),190,350,fill='#ff5a3c',width=5)
+        for angle in (210,250,290,330):
+            ax,ay=math.cos(math.radians(angle)),math.sin(math.radians(angle))
+            d.line((x+26+25*ax,y+31+25*ay,x+26+38*ax,y+31+38*ay),fill='#ff5a3c',width=5)
+        d.arc((x+11,y+18,x+41,y+50),20,160,fill='#ff5a3c',width=4)
 def fit_text(d, text, role, max_width, start_size, weight, min_size=16):
     size=start_size
     while size>min_size:
