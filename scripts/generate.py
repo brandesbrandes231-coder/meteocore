@@ -179,27 +179,62 @@ def render(row, location, date_iso, template_path, output_path):
     output_path.parent.mkdir(parents=True, exist_ok=True)
     im.save(output_path, quality=95)
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", default=str(ROOT / "data" / "forecast.csv"))
     ap.add_argument("--date", required=True, help="YYYY-MM-DD")
-    ap.add_argument("--location", required=True, help="location_slug, e.g. dago or jatinangor")
+    ap.add_argument("--location", required=True, help="dago atau jatinangor")
     args = ap.parse_args()
+
     with open(args.csv, newline="", encoding="utf-8-sig") as f:
         all_rows = list(csv.DictReader(f))
-    selected = [r for r in all_rows if r.get("target_date") == args.date and r.get("location_slug","").lower() == args.location.lower()]
-    # Support CSVs that use location_name but omit location_slug.
+
+    location = args.location.lower()
+
+    # Filter lokasi dan tanggal terlebih dahulu.
+    selected = [
+        r for r in all_rows
+        if r.get("target_date", "").strip() == args.date
+        and r.get("location_slug", "").strip().lower() == location
+    ]
+
+    # Fallback jika slug tidak tersedia.
     if not selected:
-        selected = [r for r in all_rows if r.get("target_date") == args.date and re.sub(r"[^a-z0-9]+","",r.get("location_name","").lower()) == re.sub(r"[^a-z0-9]+","",args.location.lower())]
+        selected = [
+            r for r in all_rows
+            if r.get("target_date", "").strip() == args.date
+            and re.sub(
+                r"[^a-z0-9]+", "",
+                r.get("location_name", "").lower()
+            ) == re.sub(r"[^a-z0-9]+", "", location)
+        ]
+
+    # Ambil hanya lima jam yang digunakan pada poster.
     def tkey(r):
-        return (r.get("jam","").replace(".",":")[:5])
-    selected.sort(key=lambda r: TIMES.index(tkey(r)) if tkey(r) in TIMES else 99)
+        return r.get("jam", "").strip().replace(".", ":")[:5]
+
+    selected = [r for r in selected if tkey(r) in TIMES]
+    selected.sort(key=lambda r: TIMES.index(tkey(r)))
+
     if len(selected) != 5:
-        raise SystemExit(f"Butuh tepat 5 baris untuk {args.location} {args.date}; ditemukan {len(selected)}.")
-    template = ASSET / ("143.png" if args.location.lower() in ("dago","bandung","kota_bandung") else "144.png")
-    out = OUT / f"anemos-{args.location.lower()}-{args.date}.png"
-    render(selected, args.location, args.date, template, out)
+        raise SystemExit(
+            f"Butuh 5 data untuk {location} {args.date}; "
+            f"ditemukan {len(selected)}."
+        )
+
+    template = ASSET / (
+        "143.png"
+        if location in ("dago", "bandung", "kota_bandung")
+        else "144.png"
+    )
+
+    out = OUT / f"anemos-{location}-{args.date}.png"
+
+    render(selected, location, args.date, template, out)
     print(f"Poster dibuat: {out}")
+
 
 if __name__ == "__main__":
     main()
+
