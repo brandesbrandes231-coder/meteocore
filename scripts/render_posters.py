@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Render Anemos Outlook daily briefs from the ensemble CSV."""
+# Visual stock atlas is stored in assets/guide/anemos_guide_assets.jpg.
 from __future__ import annotations
 import argparse, csv, json, math
 from datetime import date
