@@ -2,7 +2,7 @@
 """Render Anemos Outlook daily briefs from the ensemble CSV."""
 # Visual stock atlas is stored in assets/guide/anemos_guide_assets.jpg.
 from __future__ import annotations
-import argparse, csv, json, math
+import argparse, csv, json, math, base64, io
 from datetime import date, timedelta, datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -106,7 +106,6 @@ def stock_tile_index(label, hour):
     return 2
 
 def load_guide_assets():
-    # Atlas assembled from the original 300-DPI Anemos visual-stock PNG.
     if (ASSET_DIR / 'visual_stock.jpg').exists():
         sheet = Image.open(ASSET_DIR / 'visual_stock.jpg').convert('RGB')
         tiles = [sheet.crop(((i % 3) * 140 + 2, (i // 3) * 140 + 2, (i % 3) * 140 + 137, (i // 3) * 140 + 137)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
@@ -122,7 +121,16 @@ def load_guide_assets():
         tiles = [sheet.crop((0, i * 96, 337, (i + 1) * 96)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
         hmme = Image.new('RGBA', (110, 110), (255, 255, 255, 0))
         metrics = {'temp': None, 'rh': None, 'heat': None}
-    return tiles, hmme, metrics
+
+    wordmark = None
+    logo_b64 = ASSET_DIR / 'anemos_wordmark.jpg.b64'
+    if logo_b64.exists():
+        raw = base64.b64decode(logo_b64.read_text(encoding='ascii').strip())
+        wordmark = Image.open(io.BytesIO(raw)).convert('RGBA')
+        # Remove only the connected white JPEG background; the white keyline inside
+        # the original Anemos flower mark remains intact.
+        ImageDraw.floodfill(wordmark, (0, 0), (255, 255, 255, 0), thresh=24)
+    return tiles, hmme, metrics, wordmark
 def metric_icon(d,x,y,kind,metrics):
     icon=metrics.get(kind)
     if icon is not None:
@@ -160,12 +168,15 @@ def render(rows, loc, date_s, target):
     city={'dago':'Kota Bandung','jatinangor':'Jatinangor'}.get(loc, rows[0].get('location_name') or loc.title())
     im=Image.new('RGB',(W,H),'#f5f3f5')
     d=ImageDraw.Draw(im)
-    tiles,hmme,metric_icons=load_guide_assets()
+    tiles,hmme,metric_icons,wordmark=load_guide_assets()
 
     # Header: compact brand area, matching the supplied Anemos poster proportions.
-    d.text((76,205),'anemos',font=get_font('nunito',61,800),fill=NAVY)
-    d.text((305,240),'OUTLOOK',font=get_font('arimo',25,700),fill=DEEP)
-    d.text((76,292),'METEOROLOGICAL DAILY BRIEF',font=get_font('poppins',17,700),fill=DEEP)
+    if wordmark is not None:
+        wordmark=wordmark.resize((520,84),Image.Resampling.LANCZOS)
+        im.paste(wordmark,(76,195),wordmark)
+    else:
+        d.text((76,205),'anemos',font=get_font('nunito',61,800),fill=NAVY)
+        d.text((305,240),'OUTLOOK',font=get_font('arimo',25,700),fill=DEEP)
     d.rounded_rectangle((850,72,1032,190),radius=30,fill='#ffffff')
     hmme.thumbnail((105,105),Image.Resampling.LANCZOS)
     im.paste(hmme,(900,80),hmme)
