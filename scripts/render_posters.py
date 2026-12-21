@@ -98,23 +98,23 @@ def stock_tile_index(label, hour):
     return 0
 
 def load_guide_assets():
-    # HD visual stock cropped from the supplied 300-DPI Anemos guide.
+    # Atlas assembled from the original 300-DPI Anemos visual-stock PNG.
     if (ASSET_DIR / 'visual_stock.jpg').exists():
         sheet = Image.open(ASSET_DIR / 'visual_stock.jpg').convert('RGB')
         tiles = [sheet.crop(((i % 3) * 140 + 2, (i // 3) * 140 + 2, (i % 3) * 140 + 137, (i // 3) * 140 + 137)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
         hmme = sheet.crop((350, 420, 420, 490)).convert('RGBA')
+        metrics = {
+            'heat': sheet.crop((350,350,420,420)).convert('RGB'),
+            'temp': sheet.crop((430,350,500,420)).convert('RGB'),
+            'rh': sheet.crop((430,420,500,490)).convert('RGB'),
+        }
     else:
         atlas = Image.open(ASSET_DIR / 'anemos_guide_assets.jpg').convert('RGB')
         sheet = atlas.crop((0, 400, 337, 1264))
         tiles = [sheet.crop((0, i * 96, 337, (i + 1) * 96)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
         hmme = Image.new('RGBA', (110, 110), (255, 255, 255, 0))
-        metrics = {
-        'heat': sheet.crop((350,350,420,420)).convert('RGB'),
-        'temp': sheet.crop((430,350,500,420)).convert('RGB'),
-        'rh': sheet.crop((430,420,500,490)).convert('RGB'),
-    }
+        metrics = {k: Image.new('RGB', (70,70), (255,255,255)) for k in ('temp','rh','heat')}
     return tiles, hmme, metrics
-
 def metric_icon(d,x,y,kind,metrics):
     icon=metrics[kind].resize((46,46),Image.Resampling.LANCZOS).convert('RGBA')
     px=icon.load()
