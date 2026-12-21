@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   generate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -48,7 +48,7 @@ jobs:
 
       - name: Generate Dago and Jatinangor posters
         env:
-          FORECAST_DATE: \${{ inputs.date }}
+          FORECAST_DATE: ${{ inputs.date }}
         run: |
           if [ -n "$FORECAST_DATE" ]; then
             python scripts/render_posters.py --date "$FORECAST_DATE"
