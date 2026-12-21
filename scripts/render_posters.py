@@ -136,7 +136,18 @@ def load_guide_assets():
 
     wordmark_path = ASSET_DIR / 'anemos_wordmark.webp'
     wordmark = Image.open(wordmark_path).convert('RGBA') if wordmark_path.exists() else None
-    return tiles, hmme, metrics, wordmark
+    if wordmark is None:
+        wordmark_b64 = ASSET_DIR / 'anemos_wordmark.jpg.b64'
+        if wordmark_b64.exists():
+            raw = base64.b64decode(wordmark_b64.read_text(encoding='ascii').strip())
+            wordmark = Image.open(io.BytesIO(raw)).convert('RGBA')
+            ImageDraw.floodfill(wordmark, (0, 0), (255, 255, 255, 0), thresh=24)
+    institution = None
+    institution_b64 = ASSET_DIR / 'institution_logos.jpg.b64'
+    if institution_b64.exists():
+        raw = base64.b64decode(institution_b64.read_text(encoding='ascii').strip())
+        institution = Image.open(io.BytesIO(raw)).convert('RGB')
+    return tiles, hmme, metrics, wordmark, institution
 
 def metric_icon(d,x,y,kind,metrics):
     icon=metrics.get(kind)
@@ -175,7 +186,7 @@ def render(rows, loc, date_s, target):
     city={'dago':'Kota Bandung','jatinangor':'Jatinangor'}.get(loc, rows[0].get('location_name') or loc.title())
     im=Image.new('RGB',(W,H),'#f5f3f5')
     d=ImageDraw.Draw(im)
-    tiles,hmme,metric_icons,wordmark=load_guide_assets()
+    tiles,hmme,metric_icons,wordmark,institution=load_guide_assets()
 
     # Header: compact brand area, matching the supplied Anemos poster proportions.
     if wordmark is not None:
@@ -184,9 +195,13 @@ def render(rows, loc, date_s, target):
     else:
         d.text((76,205),'anemos',font=get_font('nunito',61,800),fill=NAVY)
         d.text((305,240),'OUTLOOK',font=get_font('arimo',25,700),fill=DEEP)
-    d.rounded_rectangle((850,72,1032,190),radius=30,fill='#ffffff')
-    hmme.thumbnail((105,105),Image.Resampling.LANCZOS)
-    im.paste(hmme,(900,80),hmme)
+    d.rounded_rectangle((800,66,1040,190),radius=30,fill='#ffffff')
+    if institution is not None:
+        institution=institution.resize((220,110),Image.Resampling.LANCZOS)
+        im.paste(institution,(810,73))
+    else:
+        hmme.thumbnail((105,105),Image.Resampling.LANCZOS)
+        im.paste(hmme,(900,80),hmme)
     d=ImageDraw.Draw(im)
 
     city_font=fit_text(d,city,'nunito',850,76,800,40)
