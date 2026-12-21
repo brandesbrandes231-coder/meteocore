@@ -27,7 +27,10 @@ _CACHE = {}
 def get_font(role: str, size: int, weight: int = 400):
     key = (role, size, weight)
     if key in _CACHE: return _CACHE[key]
-    path = FONT_FILES[role]
+    # Poppins is downloaded as static Regular/Bold files by the workflow.
+    # The previous renderer requested a variable-font filename that was never downloaded,
+    # silently falling back to DejaVu Sans and changing the poster typography.
+    path = (FONT_DIR / ('Poppins-Bold.ttf' if weight >= 700 else 'Poppins-Regular.ttf')) if role == 'poppins' else FONT_FILES[role]
     if not path.exists():
         fallbacks = {
             'arimo': '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
@@ -241,6 +244,8 @@ def main():
             if valid:
                 complete_dates.add(date_s)
         target_dates=sorted(complete_dates)
+    print(f'CSV: {len(rows)} baris; tanggal tersedia: {", ".join(available)}')
+    print(f'Tanggal target lengkap untuk {", ".join(args.locations)}: {", ".join(target_dates) if target_dates else "tidak ada"}')
     if not target_dates:
         raise SystemExit('CSV belum memiliki data lengkap untuk minimal satu dari tiga hari (hari ini, besok, lusa) pada seluruh lokasi yang dipilih.')
     OUT.mkdir(parents=True,exist_ok=True)
