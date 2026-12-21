@@ -98,17 +98,11 @@ def stock_tile_index(label, hour):
     return 0
 
 def load_guide_assets():
-    atlas = Image.open(ASSET_DIR / 'anemos_guide_assets.jpg').convert('RGB')
-    # Atlas layout: header 540x285, footer 540x115, then nine weather tiles
-    # at 337x96 each. The source elements come from the supplied Anemos stock.
-    header = atlas.crop((0, 0, 540, 285)).resize((1080, 570), Image.Resampling.LANCZOS)
-    footer = atlas.crop((0, 285, 540, 400)).resize((1080, 230), Image.Resampling.LANCZOS)
-    sheet = atlas.crop((0, 400, 337, 1264))
-    tiles = [
-        sheet.crop((0, i * 96, 337, (i + 1) * 96)).resize((675, 190), Image.Resampling.LANCZOS)
-        for i in range(9)
-    ]
-    return header, footer, tiles
+    # HD visual stock cropped from the supplied 300-DPI Anemos guide.
+    sheet = Image.open(ASSET_DIR / 'weather_tiles.webp').convert('RGB')
+    tiles = [sheet.crop(((i % 3) * 300 + 10, (i // 3) * 300 + 10, (i % 3) * 300 + 290, (i // 3) * 300 + 290)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
+    hmme = Image.open(ASSET_DIR / 'hmme_logo.png').convert('RGBA')
+    return tiles, hmme
 
 def metric_icon(d,x,y,kind):
     if kind=='temp':
@@ -137,13 +131,20 @@ def render(rows, loc, date_s, target):
     city={'dago':'Kota Bandung','jatinangor':'Jatinangor'}.get(loc, rows[0].get('location_name') or loc.title())
     # Canvas and header
     im=Image.new('RGB',(W,H),'#f4f4f4'); d=ImageDraw.Draw(im)
-    header,footer,tiles=load_guide_assets()
-    im.paste(header,(0,0)); d=ImageDraw.Draw(im)
-    d.rectangle((72,315,1005,520),fill='#f4f4f4')
-    # Dynamic city and date over the original Canva header artwork
+    tiles,hmme=load_guide_assets()
+    # Clean header with the official HD HMME mark and Anemos wordmark typography.
+    d.rounded_rectangle((28,28,1052,530),radius=28,fill='#f8f9fb',outline='#e1e6ee',width=2)
+    d.text((72,58),'anemos',font=get_font('nunito',58,800),fill=NAVY)
+    d.text((305,92),'OUTLOOK',font=get_font('poppins',19,700),fill=CORAL)
+    d.text((72,142),'METEOROLOGICAL DAILY BRIEF',font=get_font('poppins',18,700),fill=DEEP)
+    hmme.thumbnail((145,145),Image.Resampling.LANCZOS)
+    im.paste(hmme,(865,48),hmme)
+    d=ImageDraw.Draw(im)
+    d.line((72,225,1008,225),fill='#d8e0ea',width=2)
     city_font=fit_text(d,city,'nunito',880,78,800,38)
-    d.text((90,338),city,font=city_font,fill=NAVY)
-    d.text((90,454),date_label(date_s),font=get_font('nunito',42,700),fill=CORAL)
+    d.text((72,265),city,font=city_font,fill=NAVY)
+    d.text((74,390),date_label(date_s),font=get_font('nunito',42,700),fill=CORAL)
+    d.text((74,463),'Prakiraan probabilistik · 5 waktu pengamatan',font=get_font('poppins',18,400),fill='#667085')
     # Table shell
     d.rounded_rectangle((28,568,1052,1682),radius=26,fill='#eeeeee',outline='#d9dfe8',width=2)
     d.text((42,579),'WIB',font=get_font('poppins',27,700),fill=DEEP)
@@ -155,8 +156,11 @@ def render(rows, loc, date_s, target):
         primary=cats[0][0] if cats else row.get('dominant_category','Berawan')
         tile=tiles[stock_tile_index(primary, int(row['jam'][:2]))]
         im.paste(tile,(125,y)); d=ImageDraw.Draw(im)
-        right_color=tile.getpixel((500,90))
+        right_color=tile.getpixel((175,90))
         d.rectangle((339,y,800,y+184),fill=right_color)
+        im.paste(tile,(339,y))
+        d=ImageDraw.Draw(im)
+        d.rectangle((523,y,800,y+184),fill=right_color)
         d.rectangle((800,y,1038,y+184),fill='#f7f8fb')
         d.line((800,y,800,y+184),fill='#d6dce6',width=2)
         # Vertical hour labels
@@ -169,7 +173,7 @@ def render(rows, loc, date_s, target):
         for j,(label,val) in enumerate(cats):
             s=f'{round(val):d}% {label}'
             f=fit_text(d,s,'poppins',445,31 if j==0 else 28,700 if j==0 else 400,19)
-            d.text((365,y+18+j*46),s,font=f,fill=BLACK)
+            d.text((540,y+20+j*46),s,font=fit_text(d,s,'poppins',245,26 if j==0 else 22,700 if j==0 else 400,16),fill=BLACK)
         # Right-side metrics
         t=num(row,'temp_mean'); rh=num(row,'rh_mean'); hi=num(row,'heat_index_mean')
         vals=[('temp',f'{fmt(t)}°C (± {fmt(num(row,"temp_error"))})'),('rh',f'{fmt_int(rh)}% (± {fmt_int(num(row,"rh_error"))})'),('heat',f'{fmt(hi)}°C (± {fmt(num(row,"heat_index_error"))})')]
@@ -180,7 +184,11 @@ def render(rows, loc, date_s, target):
             if kindm=='heat': d.text((858,yy+32),heat_label(hi),font=get_font('poppins',15,400),fill='#526078')
         d.line((42,y+192,1038,y+192),fill='white',width=4)
     # Footer legend and experimental note
-    im.paste(footer,(0,1690))
+    d.rounded_rectangle((28,1695,1052,1888),radius=24,fill='#f5f7fb',outline='#dce3ed',width=2)
+    d.text((58,1720),'KETERANGAN',font=get_font('poppins',18,700),fill=DEEP)
+    d.text((58,1755),'Persentase menunjukkan peluang kategori cuaca pada waktu tersebut.',font=get_font('poppins',18,400),fill='#344054')
+    d.text((58,1805),'Prediksi ini bersifat eksperimental.',font=get_font('poppins',22,700),fill=CORAL)
+    d.text((58,1848),'Gunakan informasi resmi BMKG untuk keputusan keselamatan.',font=get_font('poppins',15,400),fill='#667085')
     im.save(target,optimize=True)
 
 def main():
@@ -197,9 +205,8 @@ def main():
     if args.date:
         target_dates=[args.date]
     else:
-        today=datetime.now(ZoneInfo('Asia/Jakarta')).date()
-        wanted={(today+timedelta(days=i)).isoformat() for i in range(3)}
-        target_dates=[d for d in available if d in wanted]
+        today=datetime.now(ZoneInfo('Asia/Jakarta')).date().isoformat()
+        target_dates=[d for d in available if d >= today][:3]
     if not target_dates:
         raise SystemExit('Data CSV belum mencakup hari ini, besok, dan lusa.')
     OUT.mkdir(parents=True,exist_ok=True)
