@@ -106,31 +106,38 @@ def stock_tile_index(label, hour):
     return 2
 
 def load_guide_assets():
-    if (ASSET_DIR / 'visual_stock.jpg').exists():
+    # Prefer recovered high-resolution source assets when present; keep the
+    # existing repository atlas as a safe fallback until all source files land.
+    atlas_path = ASSET_DIR / 'weather_atlas.webp'
+    if atlas_path.exists():
+        atlas = Image.open(atlas_path).convert('RGBA')
+        tiles = []
+        for i in range(9):
+            x0=(i % 3) * atlas.width // 3
+            y0=(i // 3) * atlas.height // 3
+            x1=(i % 3 + 1) * atlas.width // 3
+            y1=(i // 3 + 1) * atlas.height // 3
+            tiles.append(atlas.crop((x0,y0,x1,y1)).resize((184,184),Image.Resampling.LANCZOS))
+    elif (ASSET_DIR / 'visual_stock.jpg').exists():
         sheet = Image.open(ASSET_DIR / 'visual_stock.jpg').convert('RGB')
         tiles = [sheet.crop(((i % 3) * 140 + 2, (i // 3) * 140 + 2, (i % 3) * 140 + 137, (i // 3) * 140 + 137)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
-        hmme = sheet.crop((350, 420, 420, 490)).convert('RGBA')
-        metrics = {
-            'heat': sheet.crop((350,350,420,420)).convert('RGB'),
-            'temp': sheet.crop((430,350,500,420)).convert('RGB'),
-            'rh': sheet.crop((430,420,500,490)).convert('RGB'),
-        }
     else:
         atlas = Image.open(ASSET_DIR / 'anemos_guide_assets.jpg').convert('RGB')
         sheet = atlas.crop((0, 400, 337, 1264))
         tiles = [sheet.crop((0, i * 96, 337, (i + 1) * 96)).resize((184, 184), Image.Resampling.LANCZOS) for i in range(9)]
-        hmme = Image.new('RGBA', (110, 110), (255, 255, 255, 0))
-        metrics = {'temp': None, 'rh': None, 'heat': None}
 
-    wordmark = None
-    logo_b64 = ASSET_DIR / 'anemos_wordmark.jpg.b64'
-    if logo_b64.exists():
-        raw = base64.b64decode(logo_b64.read_text(encoding='ascii').strip())
-        wordmark = Image.open(io.BytesIO(raw)).convert('RGBA')
-        # Remove only the connected white JPEG background; the white keyline inside
-        # the original Anemos flower mark remains intact.
-        ImageDraw.floodfill(wordmark, (0, 0), (255, 255, 255, 0), thresh=24)
+    hmme_path = ASSET_DIR / 'logo_hmme.webp'
+    hmme = Image.open(hmme_path).convert('RGBA') if hmme_path.exists() else Image.new('RGBA',(110,110),(255,255,255,0))
+    metric_paths = {'temp':'metric_temp.webp','rh':'metric_rh.webp','heat':'metric_heat.webp'}
+    metrics = {}
+    for key, filename in metric_paths.items():
+        path = ASSET_DIR / filename
+        metrics[key] = Image.open(path).convert('RGBA') if path.exists() else None
+
+    wordmark_path = ASSET_DIR / 'anemos_wordmark.webp'
+    wordmark = Image.open(wordmark_path).convert('RGBA') if wordmark_path.exists() else None
     return tiles, hmme, metrics, wordmark
+
 def metric_icon(d,x,y,kind,metrics):
     icon=metrics.get(kind)
     if icon is not None:
