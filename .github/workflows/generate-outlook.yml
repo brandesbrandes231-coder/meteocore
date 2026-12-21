@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/render_posters.py'
       - 'assets/fonts/**'
+      - 'assets/guide/visual_stock.jpg'
       - 'index.html'
       - 'requirements.txt'
       - '.github/workflows/generate-outlook.yml'
