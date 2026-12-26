@@ -1,16 +1,6 @@
 [
   {
     "location": "dago",
-    "date": "2026-12-26",
-    "file": "anemos-dago-2026-12-26.png"
-  },
-  {
-    "location": "jatinangor",
-    "date": "2026-12-26",
-    "file": "anemos-jatinangor-2026-12-26.png"
-  },
-  {
-    "location": "dago",
     "date": "2026-12-27",
     "file": "anemos-dago-2026-12-27.png"
   },
@@ -28,5 +18,15 @@
     "location": "jatinangor",
     "date": "2026-12-28",
     "file": "anemos-jatinangor-2026-12-28.png"
+  },
+  {
+    "location": "dago",
+    "date": "2026-12-29",
+    "file": "anemos-dago-2026-12-29.png"
+  },
+  {
+    "location": "jatinangor",
+    "date": "2026-12-29",
+    "file": "anemos-jatinangor-2026-12-29.png"
   }
 ]
